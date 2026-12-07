@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>26人格占卜</title>
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #101010;
+    --border: rgba(255,255,255,0.08);
+    --text: #f5f5f5;
+    --dim: #9a9a9a;
+    --gold: #d4af37;
+    --gold-light: #f5e7a8;
+    --gold-deep: #b8932a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(1100px 700px at 50% -10%, rgba(212,175,55,0.10), transparent 60%), var(--bg);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+  }
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(24px);
+    transition: opacity .55s cubic-bezier(.4,0,.2,1), transform .55s cubic-bezier(.4,0,.2,1), visibility .55s;
+  }
+  .screen.active {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
+  .card {
+    width: 100%;
+    max-width: 420px;
+    text-align: center;
+  }
+
+  /* 封面 */
+  .overline {
+    font-size: 11px;
+    letter-spacing: 6px;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 22px;
+  }
+  .title {
+    font-size: 56px;
+    font-weight: 200;
+    letter-spacing: 2px;
+    line-height: 1.1;
+    margin-bottom: 20px;
+  }
+  .title .gold { color: var(--gold); font-weight: 300; }
+  .rotator-line {
+    font-size: 17px;
+    font-weight: 300;
+    color: var(--dim);
+    margin-bottom: 18px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .rotator {
+    display: inline-block;
+    height: 26px;
+    overflow: hidden;
+    color: var(--gold);
+  }
+  .rotator span {
+    display: block;
+    height: 26px;
+    line-height: 26px;
+    transition: transform .5s cubic-bezier(.4,0,.2,1);
+  }
+  .cover-sub {
+    font-size: 13px;
+    color: var(--dim);
+    margin-bottom: 40px;
+    letter-spacing: 1px;
+  }
+
+  /* 跑马灯 */
+  .marquee {
+    overflow: hidden;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 0;
+    margin-bottom: 40px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  }
+  .marquee-track {
+    display: inline-block;
+    white-space: nowrap;
+    animation: marquee 22s linear infinite;
+    font-size: 12px;
+    letter-spacing: 3px;
+    color: var(--dim);
+  }
+  .marquee-track .gold { color: var(--gold); }
+  @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+  /* 按钮 */
+  .btn-cta {
+    width: 100%;
+    padding: 17px 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 4px;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    background: linear-gradient(135deg, var(--gold-light), var(--gold), var(--gold-deep));
+    color: #0a0a0a;
+    box-shadow: 0 10px 30px rgba(212,175,55,.25);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn-cta:active { transform: scale(.97); }
+
+  /* 题目页 */
+  .q-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .q-num {
+    font-size: 12px;
+    letter-spacing: 3px;
+    color: var(--gold);
+  }
+  .q-count { font-size: 12px; color: var(--dim); letter-spacing: 2px; }
+  .q-progress {
+    height: 2px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 999px;
+    margin-bottom: 44px;
+    overflow: hidden;
+  }
+  .q-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--gold-deep), var(--gold-light));
+    border-radius: 999px;
+    transition: width .4s ease;
+  }
+  .q-text {
+    font-size: 24px;
+    font-weight: 300;
+    line-height: 1.5;
+    margin-bottom: 40px;
+  }
+  .opts { display: flex; flex-direction: column; gap: 12px; }
+  .opts.row { flex-direction: row; }
+  .opts.row .opt { flex: 1; }
+  .opt {
+    padding: 17px 0;
+    font-size: 16px;
+    font-weight: 400;
+    letter-spacing: 1px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color .2s ease, background .2s ease, color .2s ease, transform .12s ease;
+  }
+  .opt:active {
+    border-color: var(--gold);
+    background: rgba(212,175,55,0.08);
+    color: var(--gold);
+    transform: scale(.98);
+  }
+
+  /* 加载页 */
+  .spinner {
+    width: 60px; height: 60px;
+    border: 1.5px solid rgba(255,255,255,0.1);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    margin: 0 auto 30px;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 16px; font-weight: 300; letter-spacing: 2px; margin-bottom: 26px; min-height: 24px; color: var(--text); }
+  .bar { width: 100%; height: 2px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--gold-deep), var(--gold-light)); border-radius: 999px; transition: width .15s linear; }
+  .percent { font-size: 12px; color: var(--dim); margin-top: 12px; letter-spacing: 2px; }
+
+  /* 结果页 */
+  .result-name {
+    display: block;
+    font-size: 44px;
+    font-weight: 300;
+    letter-spacing: 2px;
+    background: linear-gradient(120deg, var(--gold-deep), var(--gold-light), var(--gold), var(--gold-deep));
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shimmer 3.5s linear infinite;
+    margin: 10px 0 26px;
+  }
+  @keyframes shimmer { to { background-position: 200% center; } }
+  .result-line { font-size: 16px; font-weight: 300; color: var(--dim); letter-spacing: 1px; margin-bottom: 8px; }
+  .result-congrats { font-size: 15px; color: var(--gold); letter-spacing: 6px; margin-bottom: 6px; }
+  .divider {
+    width: 40px; height: 1px;
+    background: var(--gold);
+    margin: 28px auto;
+    opacity: .6;
+  }
+  .stats { display: flex; justify-content: center; gap: 0; margin-bottom: 26px; }
+  .stat { flex: 1; text-align: center; }
+  .stat + .stat { border-left: 1px solid var(--border); }
+  .stat-val {
+    display: block;
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--gold);
+    letter-spacing: 1px;
+  }
+  .stat-label { font-size: 11px; color: var(--dim); letter-spacing: 2px; margin-top: 6px; }
+  .cert { font-size: 12px; color: var(--dim); letter-spacing: 1px; margin-bottom: 34px; }
+  .btn-outline {
+    width: 100%;
+    padding: 15px 0;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: 3px;
+    border: 1px solid var(--gold);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--gold);
+    cursor: pointer;
+    transition: background .2s ease, color .2s ease, transform .12s ease;
+  }
+  .btn-outline:active { background: rgba(212,175,55,.12); transform: scale(.97); }
+
+  .footer {
+    position: absolute;
+    bottom: 16px;
+    left: 0; right: 0;
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: rgba(255,255,255,.22);
+  }
+
+  .spark {
+    position: fixed;
+    top: -10px;
+    color: var(--gold);
+    pointer-events: none;
+    z-index: 99;
+    animation: fall linear forwards;
+    opacity: .8;
+  }
+  @keyframes fall { to { transform: translateY(110vh); opacity: 0; } }
+</style>
+</head>
+<body>
+
+  <!-- 封面 -->
+  <div id="cover" class="screen active">
+    <div class="card">
+      <div class="overline">S O U L · A N A L Y T I C S</div>
+      <div class="title"><span class="gold">26</span>人格占卜</div>
+      <div class="rotator-line">揭示你灵魂深处的<span class="rotator" id="rotator"><span>真实</span><span>隐藏</span><span>灵魂</span><span>命运</span></span></div>
+      <p class="cover-sub">回答 7 个简单问题 · 解码你真实的 26 型人格</p>
+      <div class="marquee">
+        <div class="marquee-track" id="marquee"></div>
+      </div>
+      <button class="btn-cta" onclick="show('q1')">开始解码</button>
+    </div>
+  </div>
+
+  <!-- 第1题：性别 -->
+  <div id="q1" class="screen">
+    <div class="card">
+      <div class="q-head">
+        <span class="q-num">01</span>
+        <span class="q-count">1 / 7</span>
+      </div>
+      <div class="q-progress"><div class="q-progress-fill" id="pf1"></div></div>
+      <div class="q-text">你的性别是？</div>
+      <div class="opts row">
+        <button class="opt" onclick="answer(1)">男</button>
+        <button class="opt" onclick="answer(1)">女</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第2题：苹果/西瓜 -->
+  <div id="q2" class="screen">
+    <div class="card">
+      <div class="q-head">
+        <span class="q-num">02</span>
+        <span class="q-count">2 / 7</span>
+      </div>
+      <div class="q-progress"><div class="q-progress-fill" id="pf2"></div></div>
+      <div class="q-text">苹果还是西瓜？</div>
+      <div class="opts row">
+        <button class="opt" onclick="answer(2)">苹果</button>
+        <button class="opt" onclick="answer(2)">西瓜</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第3题：天气 -->
+  <div id="q3" class="screen">
+    <div class="card">
+      <div class="q-head">
+        <span class="q-num">03</span>
+        <span class="q-count">3 / 7</span>
+      </div>
+      <div class="q-progress"><div class="q-progress-fill" id="pf3"></div></div>
+      <div class="q-text">你更喜欢哪种天气？</div>
+      <div class="opts">
+        <button class="opt" onclick="answer(3)">晴天</button>
+        <button class="opt" onclick="answer(3)">雨天</button>
+        <button class="opt" onclick="answer(3)">阴天</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第4题：独处/共处 -->
+  <div id="q4" class="screen">
+    <div class="card">
+      <div class="q-head">
+        <span class="q-num">04</span>
+        <span class="q-count">4 / 7</span>
+      </div>
+      <div class="q-progress"><div class="q-progress-fill" id="pf4"></div></div>
+      <div class="q-text">你更偏向独处还是共处？</div>
+      <div class="opts row">
+        <button class="opt" onclick="answer(4)">独处</button>
+        <button class="opt" onclick="answer(4)">共处</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第5题：规划/应变 -->
+  <div id="q5" class="screen">
+    <div class="card">
+      <div class="q-head">
+        <span class="q-num">05</span>
+        <span class="q-count">5 / 7</span>
+      </div>
+      <div class="q-progress"><div class="q-progress-fill" id="pf5"></div></div>
+      <div class="q-text">你习惯仔细规划还是随机应变？</div>
+      <div class="opts row">
+        <button class="opt" onclick="answer(5)">仔细规划</button>
+        <button class="opt" onclick="answer(5)">随机应变</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第6题：朋友眼中 -->
+  <div id="q6" class="screen">
+    <div class="card">
+      <div class="q-head">
+        <span class="q-num">06</span>
+        <span class="q-count">6 / 7</span>
+      </div>
+      <div class="q-progress"><div class="q-progress-fill" id="pf6"></div></div>
+      <div class="q-text">在朋友眼中，你更像？</div>
+      <div class="opts">
+        <button class="opt" onclick="answer(6)">活泼开朗</button>
+        <button class="opt" onclick="answer(6)">不善言辞</button>
+        <button class="opt" onclick="answer(6)">中立</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第7题：打电话 -->
+  <div id="q7" class="screen">
+    <div class="card">
+      <div class="q-head">
+        <span class="q-num">07</span>
+        <span class="q-count">7 / 7</span>
+      </div>
+      <div class="q-progress"><div class="q-progress-fill" id="pf7"></div></div>
+      <div class="q-text">你平时喜欢打电话吗？</div>
+      <div class="opts row">
+        <button class="opt" onclick="answer(7)">是</button>
+        <button class="opt" onclick="answer(7)">否</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 加载页 -->
+  <div id="loading" class="screen">
+    <div class="card">
+      <div class="spinner"></div>
+      <div class="loading-text" id="loading-text">正在解码你的人格...</div>
+      <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+      <div class="percent" id="percent">0%</div>
+    </div>
+  </div>
+
+  <!-- 结果页 -->
+  <div id="result" class="screen">
+    <div class="card">
+      <div class="overline">D E C O D E D · 解码完成</div>
+      <div class="result-congrats">恭 喜</div>
+      <div class="result-line">您是</div>
+      <span class="result-name">洪渝森的JL子</span>
+      <div class="divider"></div>
+      <div class="stats">
+        <div class="stat">
+          <span class="stat-val">SSS+</span>
+          <span class="stat-label">稀有度</span>
+        </div>
+        <div class="stat">
+          <span class="stat-val">0.0001%</span>
+          <span class="stat-label">出现率</span>
+        </div>
+        <div class="stat">
+          <span class="stat-val">NO.0000001</span>
+          <span class="stat-label">人格编号</span>
+        </div>
+      </div>
+      <p class="cert">✦ 已通过宇宙人格认证 · 传说级灵魂 ✦</p>
+      <button class="btn-outline" onclick="restart()">再测一次</button>
+    </div>
+  </div>
+
+  <div class="footer">本结果仅代表 26 型人格 · 仅供娱乐</div>
+
+<script>
+  // 跑马灯内容
+  const marqueeEl = document.getElementById('marquee');
+  const items = '26种人格 ◈ 灵魂解码 ◈ 命运占卜 ◈ 潜意识分析 ◈ 人格认证 ◈ ';
+  marqueeEl.innerHTML = '<span>' + items.repeat(4) + '</span><span>' + items.repeat(4) + '</span>';
+
+  // 封面竖向轮换字
+  const rotator = document.getElementById('rotator');
+  const words = ['真实', '隐藏', '灵魂', '命运'];
+  let ri = 0;
+  setInterval(() => {
+    ri = (ri + 1) % words.length;
+    rotator.style.transform = 'translateY(-' + (ri * 26) + 'px)';
+  }, 1800);
+
+  const screens = {};
+  ['cover','q1','q2','q3','q4','q5','q6','q7','loading','result'].forEach(n => {
+    screens[n] = document.getElementById(n);
+  });
+
+  // 题目进度条初始化
+  for (let i = 1; i <= 7; i++) {
+    document.getElementById('pf' + i).style.width = (i / 7 * 100) + '%';
+  }
+
+  function show(name) {
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    screens[name].classList.add('active');
+  }
+
+  function answer(step) {
+    if (step < 7) {
+      show('q' + (step + 1));
+    } else {
+      show('loading');
+      startLoading();
+    }
+  }
+
+  function startLoading() {
+    const messages = [
+      '正在解码你的人格...',
+      '正在映射 26 维人格参数...',
+      '正在比对 8.6 亿人格样本...',
+      '正在分析潜意识频谱...',
+      '正在校准灵魂共振频率...',
+      '解码完成'
+    ];
+    const barFill = document.getElementById('bar-fill');
+    const percentEl = document.getElementById('percent');
+    const textEl = document.getElementById('loading-text');
+    let progress = 0;
+    const total = 3600;
+    const stepMs = 30;
+    const inc = 100 * stepMs / total;
+
+    const timer = setInterval(() => {
+      progress = Math.min(100, progress + inc);
+      barFill.style.width = progress + '%';
+      percentEl.textContent = Math.floor(progress) + '%';
+      const idx = Math.min(messages.length - 1, Math.floor(progress / (100 / messages.length)));
+      textEl.textContent = messages[idx];
+
+      if (progress >= 100) {
+        clearInterval(timer);
+        setTimeout(() => { show('result'); sparks(); }, 250);
+      }
+    }, stepMs);
+  }
+
+  function restart() { show('cover'); }
+
+  function sparks() {
+    const marks = ['✦', '✧', '·'];
+    for (let i = 0; i < 28; i++) {
+      const el = document.createElement('span');
+      el.className = 'spark';
+      el.textContent = marks[Math.floor(Math.random() * marks.length)];
+      el.style.left = Math.random() * 100 + 'vw';
+      el.style.fontSize = (10 + Math.random() * 16) + 'px';
+      el.style.animationDuration = (2.5 + Math.random() * 2.5) + 's';
+      el.style.animationDelay = Math.random() * 0.8 + 's';
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 6000);
+    }
+  }
+</script>
+</body>
+</html>
