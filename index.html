@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>身份鉴定中心</title>
+<style>
+  :root {
+    --bg1: #0f172a;
+    --bg2: #312e81;
+    --accent: #6366f1;
+    --accent2: #8b5cf6;
+    --text: #1e293b;
+    --muted: #64748b;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(160deg, var(--bg1) 0%, var(--bg2) 100%);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+  }
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(20px) scale(0.98);
+    transition: opacity .4s ease, transform .4s ease, visibility .4s;
+  }
+  .screen.active {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+  }
+  .card {
+    background: #ffffff;
+    border-radius: 24px;
+    padding: 36px 28px;
+    width: 100%;
+    max-width: 400px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.35);
+    text-align: center;
+  }
+  .badge {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    font-size: 12px;
+    letter-spacing: 2px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    margin-bottom: 16px;
+  }
+  h1 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+  .sub { font-size: 13px; color: var(--muted); margin-bottom: 28px; }
+  .qnum { font-size: 13px; color: var(--muted); margin-bottom: 4px; letter-spacing: 1px; }
+  .btn-row { display: flex; gap: 14px; justify-content: center; }
+  .btn {
+    flex: 1;
+    max-width: 160px;
+    padding: 16px 0;
+    font-size: 18px;
+    font-weight: 600;
+    border: none;
+    border-radius: 16px;
+    cursor: pointer;
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:active { transform: scale(.95); }
+  .btn-yes {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(99,102,241,.4);
+  }
+  .btn-no {
+    background: #f1f5f9;
+    color: #475569;
+    box-shadow: 0 8px 20px rgba(0,0,0,.08);
+  }
+
+  /* 加载页 */
+  .spinner {
+    width: 72px; height: 72px;
+    border: 5px solid #e2e8f0;
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    margin: 0 auto 24px;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 16px; font-weight: 600; margin-bottom: 20px; min-height: 24px; }
+  .bar {
+    width: 100%; height: 10px;
+    background: #e2e8f0; border-radius: 999px; overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 999px;
+    transition: width .15s linear;
+  }
+  .percent { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  /* 结果页 */
+  .result-title { font-size: 18px; font-weight: 700; margin-bottom: 18px; }
+  .result-name {
+    display: block;
+    font-size: 34px;
+    font-weight: 800;
+    color: transparent;
+    background: linear-gradient(135deg, #f59e0b, #ef4444, #ec4899);
+    -webkit-background-clip: text;
+    background-clip: text;
+    margin: 6px 0 20px;
+    animation: pop .6s cubic-bezier(.2,1.4,.4,1);
+  }
+  @keyframes pop { 0% { transform: scale(.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .result-joke { font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+  .btn-again {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    padding: 14px 40px;
+    font-size: 16px;
+    font-weight: 600;
+    border: none;
+    border-radius: 16px;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(99,102,241,.4);
+    transition: transform .12s ease;
+  }
+  .btn-again:active { transform: scale(.95); }
+
+  .footer {
+    position: absolute;
+    bottom: 14px;
+    left: 0; right: 0;
+    text-align: center;
+    font-size: 11px;
+    color: rgba(255,255,255,.4);
+  }
+
+  /* 彩带 */
+  .confetti { position: fixed; top: -20px; font-size: 22px; pointer-events: none; z-index: 99; animation: fall linear forwards; }
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- 第一页：是否姓尚 -->
+  <div id="screen-1" class="screen active">
+    <div class="card">
+      <span class="badge">国家级 · 权威身份鉴定</span>
+      <div class="qnum">问题 1 / 2</div>
+      <h1>请问您姓尚吗？</h1>
+      <p class="sub">请如实回答，系统将据此判断您的真实身份</p>
+      <div class="btn-row">
+        <button class="btn btn-yes" onclick="answer(1)">是</button>
+        <button class="btn btn-no" onclick="answer(1)">否</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第二页：是否为00后 -->
+  <div id="screen-2" class="screen">
+    <div class="card">
+      <span class="badge">国家级 · 权威身份鉴定</span>
+      <div class="qnum">问题 2 / 2</div>
+      <h1>请问您是 00 后吗？</h1>
+      <p class="sub">最后一个问题，答案即将揭晓</p>
+      <div class="btn-row">
+        <button class="btn btn-yes" onclick="answer(2)">是</button>
+        <button class="btn btn-no" onclick="answer(2)">否</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 加载页 -->
+  <div id="screen-loading" class="screen">
+    <div class="card">
+      <div class="spinner"></div>
+      <div class="loading-text" id="loading-text">正在读取您的身份...</div>
+      <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+      <div class="percent" id="percent">0%</div>
+    </div>
+  </div>
+
+  <!-- 结果页 -->
+  <div id="screen-result" class="screen">
+    <div class="card">
+      <span class="badge">鉴定完成</span>
+      <div class="result-title">🎉 恭喜！您的身份为</div>
+      <span class="result-name">洪渝森的JL子</span>
+      <p class="result-joke">经权威算法验证，此结果与您的回答无关 😏</p>
+      <button class="btn-again" onclick="restart()">再测一次</button>
+    </div>
+  </div>
+
+  <div class="footer">本测试仅供娱乐</div>
+
+<script>
+  const screens = {
+    1: document.getElementById('screen-1'),
+    2: document.getElementById('screen-2'),
+    loading: document.getElementById('screen-loading'),
+    result: document.getElementById('screen-result')
+  };
+
+  function show(name) {
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    screens[name].classList.add('active');
+  }
+
+  function answer(step) {
+    if (step === 1) { show('2'); return; }
+    // 第二题答完 -> 进入加载
+    show('loading');
+    startLoading();
+  }
+
+  function startLoading() {
+    const messages = [
+      '正在读取您的身份...',
+      '正在解析基因序列...',
+      '正在比对全国数据库...',
+      '正在连接天眼系统...',
+      '正在扫描社会关系...',
+      '分析完成！'
+    ];
+    const barFill = document.getElementById('bar-fill');
+    const percentEl = document.getElementById('percent');
+    const textEl = document.getElementById('loading-text');
+    let progress = 0;
+    const total = 3500; // 总时长 ms
+    const step = 30;    // 每次 tick ms
+    const inc = 100 * step / total;
+
+    const timer = setInterval(() => {
+      progress = Math.min(100, progress + inc);
+      barFill.style.width = progress + '%';
+      percentEl.textContent = Math.floor(progress) + '%';
+
+      const idx = Math.min(messages.length - 1, Math.floor(progress / (100 / messages.length)));
+      textEl.textContent = messages[idx];
+
+      if (progress >= 100) {
+        clearInterval(timer);
+        setTimeout(() => {
+          show('result');
+          confetti();
+        }, 200);
+      }
+    }, step);
+  }
+
+  function restart() {
+    show('1');
+  }
+
+  function confetti() {
+    const emojis = ['🎉', '🎊', '✨', '🥳', '🎈', '😏'];
+    for (let i = 0; i < 40; i++) {
+      const el = document.createElement('span');
+      el.className = 'confetti';
+      el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+      el.style.left = Math.random() * 100 + 'vw';
+      el.style.animationDuration = (2 + Math.random() * 2) + 's';
+      el.style.animationDelay = Math.random() * 0.6 + 's';
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 5000);
+    }
+  }
+</script>
+</body>
+</html>
